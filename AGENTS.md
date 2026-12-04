@@ -6,7 +6,7 @@ Estas regras valem para qualquer agente (Hermes/Jarvis, Codex, Claude Code, Open
 
 ## Regras obrigatórias
 
-1. **Sem Git por enquanto.** O repositório está em stasis (branch `master` sem commits). NÃO criar commits, branches, tags, PRs ou publicações. O versionamento será ativado quando o usuário decidir.
+1. **Git ativo, com cuidado.** O repositório tem remoto `origin` no GitHub e a branch principal é `master`. Não commite direto na `master`, não faça force-push e não faça merge ou publicação sem aprovação humana. Cada tarefa usa branch e worktree próprios; a entrega inclui diff, comandos executados e resultados. Verifique o estado do Git antes de começar.
 2. **TDD estrito (RED → GREEN → REFACTOR).** Para qualquer feature ou correção: escreva o teste primeiro, rode e VEJA falhar (RED), implemente o mínimo (GREEN), refatore. Nunca implemente antes do teste. Exceção: config/arquivos gerados.
 3. **Nunca exponha segredos.** Em respostas de API, logs, testes e docs, nunca inclua `passwordHash`, senhas, tokens, `tokenDigest`, `sessionId` ou caminhos internos de arquivos.
 4. **Escopo de unidade SEMPRE no servidor.** O usuário de unidade jamais pode ver, alterar ou excluir dados de outra unidade. O frontend nunca é mecanismo de segurança. Escopo é reaplicado no backend em toda consulta, criação, edição, relatório e anexo.
