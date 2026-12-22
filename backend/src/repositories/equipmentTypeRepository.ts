@@ -2,6 +2,10 @@ import type { ClientSession } from 'mongoose';
 
 import { EquipmentTypeModel, type EquipmentTypeDocument } from '../models/EquipmentType.js';
 
+function normalizedName(name: string): string {
+  return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+}
+
 export type EquipmentTypeInput = {
   name: string;
   description?: string;
@@ -39,6 +43,7 @@ export async function listEquipmentTypes(includeInactive = false): Promise<Equip
 export async function createEquipmentType(input: EquipmentTypeInput, session?: ClientSession): Promise<EquipmentTypeListItem> {
   const [document] = await EquipmentTypeModel.create([{
     name: input.name,
+    normalizedName: normalizedName(input.name),
     description: input.description?.trim() ?? '',
     active: input.active ?? true,
   }], session ? { session } : undefined);
@@ -54,6 +59,7 @@ export async function updateEquipmentType(
     id,
     {
       ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.name !== undefined ? { normalizedName: normalizedName(input.name) } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
       ...(input.active !== undefined ? { active: input.active } : {}),
     },

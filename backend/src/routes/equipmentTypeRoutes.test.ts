@@ -24,6 +24,7 @@ const unit2 = { id: 'unit-2', name: 'Unidade Norte', acronym: 'UN', active: true
 
 const ditelContext: SessionContext = { userId: 'ditel-1', name: 'Carlos', registration: '2', role: 'ditel_admin', unit: null };
 const unitContext: SessionContext = { userId: 'unit-1', name: 'Ana', registration: '1', role: 'unit_user', unit: unit1 };
+const acOperatorContext: SessionContext = { userId: 'acop-1', name: 'Bia', registration: '3', role: 'ac_operator', unit: null };
 
 describe('equipment type routes', () => {
   let mongoServer: MongoMemoryReplSet;
@@ -32,6 +33,7 @@ describe('equipment type routes', () => {
     mongoServer = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     await connectToDatabase(mongoServer.getUri());
     await waitForPrimary();
+    await EquipmentTypeModel.init();
     await mongoose.connection.collection('units').insertMany([unit1, unit2]);
   });
 
@@ -95,6 +97,70 @@ describe('equipment type routes', () => {
       .send({ name: 'drone' });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.code).toBe('EQUIPMENT_TYPE_CONFLICT');
+  });
+
+  it('keeps inventory type mutations restricted to DITEL without granting AC operators or unit users', async () => {
+    const created = await EquipmentTypeModel.create([{ name: 'Tablet', active: true }]);
+    const id = String(created[0]._id);
+
+    for (const context of [acOperatorContext, unitContext]) {
+      const app = createApp({ sessionService: sessionServiceFor(context) });
+
+      const post = await request(app)
+        .post('/api/v1/equipment-types')
+        .set('Cookie', 'sigat_session=test')
+        .send({ name: `Tipo ${context.role}` });
+      expect(post.status).toBe(403);
+      expect(post.body.code).toBe('FORBIDDEN');
+
+      const patch = await request(app)
+        .patch(`/api/v1/equipment-types/${id}`)
+        .set('Cookie', 'sigat_session=test')
+        .send({ name: `Tipo ${context.role}` });
+      expect(patch.status).toBe(403);
+      expect(patch.body.code).toBe('FORBIDDEN');
+
+      const deactivate = await request(app)
+        .delete(`/api/v1/equipment-types/${id}`)
+        .set('Cookie', 'sigat_session=test');
+      expect(deactivate.status).toBe(403);
+      expect(deactivate.body.code).toBe('FORBIDDEN');
+    }
+
+    const stored = await EquipmentTypeModel.findById(id).lean();
+    expect(stored).toMatchObject({ name: 'Tablet', active: true });
+    expect(await AuditEventModel.countDocuments({ module: 'inventory' })).toBe(0);
+  });
+
+  it('converts a normalized-name collision on PATCH into EQUIPMENT_TYPE_CONFLICT', async () => {
+    await EquipmentTypeModel.create([
+      { name: 'Rádio  portátil', active: true },
+      { name: 'Terminal', active: true },
+    ]);
+    const target = await EquipmentTypeModel.findOne({ name: 'Terminal' }).lean();
+    expect(target).not.toBeNull();
+
+    const response = await request(createApp({ sessionService: sessionServiceFor(ditelContext) }))
+      .patch(`/api/v1/equipment-types/${String(target!._id)}`)
+      .set('Cookie', 'sigat_session=test')
+      .send({ name: 'Rádio portátil' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('EQUIPMENT_TYPE_CONFLICT');
+    const unchanged = await EquipmentTypeModel.findById(target!._id).lean();
+    expect(unchanged).toMatchObject({ name: 'Terminal' });
+    expect(await AuditEventModel.countDocuments({ action: 'equipment_type.update' })).toBe(0);
+  });
+
+  it('stores a normalized name so concurrent case variants remain protected', async () => {
+    const response = await request(createApp({ sessionService: sessionServiceFor(ditelContext) }))
+      .post('/api/v1/equipment-types')
+      .set('Cookie', 'sigat_session=test')
+      .send({ name: 'Rádio portátil' });
+
+    expect(response.status).toBe(201);
+    const stored = await EquipmentTypeModel.findById(response.body.id).lean();
+    expect(stored).toMatchObject({ name: 'Rádio portátil', normalizedName: 'rádio portátil' });
   });
 
   it('allows DITEL to update and deactivate an equipment type with before/after audit', async () => {

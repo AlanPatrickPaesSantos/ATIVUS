@@ -93,7 +93,11 @@ export function createEquipmentTypeRoutes(requireSession: RequestHandler): Route
         return created;
       });
       res.status(201).json(result);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.code === 11000) {
+        next(new AuthError(409, 'EQUIPMENT_TYPE_CONFLICT', 'Já existe um tipo de equipamento com esse nome.'));
+        return;
+      }
       next(error);
     }
   });
@@ -132,7 +136,11 @@ export function createEquipmentTypeRoutes(requireSession: RequestHandler): Route
         return updated;
       });
       res.json(result);
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.code === 11000) {
+        next(new AuthError(409, 'EQUIPMENT_TYPE_CONFLICT', 'Já existe um tipo de equipamento com esse nome.'));
+        return;
+      }
       next(error);
     }
   });

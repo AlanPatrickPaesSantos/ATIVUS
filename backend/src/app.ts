@@ -30,6 +30,7 @@ import { createReportRoutes } from './routes/reportRoutes.js';
 import { createAttachmentRoutes } from './routes/attachmentRoutes.js';
 import { createMaintenanceRoutes } from './routes/maintenanceRoutes.js';
 import { createAcMaterialRoutes } from './routes/acMaterialRoutes.js';
+import { createAcMaterialCatalogRoutes } from './routes/acMaterialCatalogRoutes.js';
 import { createAcTransferRoutes } from './routes/acTransferRoutes.js';
 import { createAcReportRoutes } from './routes/acReportRoutes.js';
 import { createAcTransferDocumentRoutes } from './routes/acTransferDocumentRoutes.js';
@@ -156,6 +157,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   }));
   app.use('/api/v1', createInventoryRoutes(requireSession));
   app.use('/api/v1', createAcMaterialRoutes(requireSession));
+  app.use('/api/v1', createAcMaterialCatalogRoutes(requireSession));
   app.use('/api/v1', createAcTransferRoutes(requireSession));
   app.use('/api/v1', createAcTransferDocumentRoutes(requireSession));
   app.use('/api/v1', createAcReturnRoutes(requireSession));

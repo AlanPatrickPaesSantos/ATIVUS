@@ -654,6 +654,38 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/InventoryFacetsResponse' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /ac/material-options:
+    get:
+      tags: [AC]
+      summary: Lista opções controladas do cadastro de materiais AC
+      operationId: getAcMaterialOptions
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Tipos, marcas, modelos e localizações permitidos
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcMaterialOptionsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [AC]
+      summary: Cadastra uma opção controlada do cadastro AC
+      operationId: createAcMaterialCatalogItem
+      description: Somente operadores AC podem cadastrar opções do catálogo (tipos, marcas e modelos); modelos podem referenciar uma marca. Administradores DITEL têm acesso de consulta; a criação é exclusiva do operador AC.
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcMaterialCatalogCreateRequest' }
+      responses:
+        '201':
+          description: Opção cadastrada
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcMaterialCatalogOption' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/AuditUnavailable' }
   /ac/materials:
     get:
       tags: [AC]
@@ -676,7 +708,7 @@ paths:
       tags: [AC]
       summary: Cadastra bem patrimonial recebido pela AC
       operationId: createAcMaterial
-      description: Exclusivo para operador AC. O bem é criado com custódia AC e sem unidade, sem alterar o fluxo tradicional de inventário ou movimentação.
+      description: Exclusivo para operador AC. O bem é criado com custódia AC e sem unidade, sem alterar o fluxo tradicional de inventário ou movimentação. Localização canônica obrigatória para novos materiais; valores legados de registros antigos permanecem consultáveis e não são reescritos.
       security: [{ sessionCookie: [] }]
       requestBody:
         required: true
@@ -2262,7 +2294,7 @@ components:
         model: { type: string, minLength: 1, maxLength: 160 }
         brand: { type: string, minLength: 1, maxLength: 160 }
         situation: { $ref: '#/components/schemas/EquipmentSituation' }
-        location: { type: string, minLength: 1, maxLength: 160 }
+        location: { type: string, enum: [Almoxarifado Central (AC), Transferências] }
         serialNumber: { type: string, maxLength: 160 }
         category: { type: string, maxLength: 160 }
         warranty: { type: string, maxLength: 160 }
@@ -2275,6 +2307,33 @@ components:
         total: { type: integer, minimum: 0 }
         page: { type: integer, minimum: 1 }
         pageSize: { type: integer, minimum: 1, maximum: 100 }
+    AcMaterialCatalogOption:
+      type: object
+      required: [id, kind, name]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [type, brand, model] }
+        name: { type: string }
+        brandId: { type: string }
+        legacy: { type: boolean }
+    AcMaterialCatalogCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, name]
+      properties:
+        kind: { type: string, enum: [type, brand, model] }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        brandId: { type: string }
+    AcMaterialOptionsResponse:
+      type: object
+      required: [types, brands, models, locations]
+      properties:
+        types: { type: array, items: { $ref: '#/components/schemas/AcMaterialCatalogOption' } }
+        brands: { type: array, items: { $ref: '#/components/schemas/AcMaterialCatalogOption' } }
+        models: { type: array, items: { $ref: '#/components/schemas/AcMaterialCatalogOption' } }
+        locations:
+          type: array
+          items: { type: string, enum: [Almoxarifado Central (AC), Transferências] }
     AcTransferPerson:
       type: object
       additionalProperties: false

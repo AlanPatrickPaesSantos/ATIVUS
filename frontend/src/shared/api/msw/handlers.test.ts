@@ -54,6 +54,23 @@ describe('MSW fixture resets', () => {
     expect(second.status).toBe(201)
   })
 
+  it.each([
+    ['200001', 'sigat-ditel', 403],
+    ['100001', 'sigat-unit', 403],
+    ['400001', 'sigat-ac', 201],
+  ] as const)('applies backend RBAC to catalog option creation (%s)', async (registration, password, expectedStatus) => {
+    await createSession(fixtureSessionAdapter, registration, password)
+
+    const response = await fetch('http://localhost/api/v1/ac/material-options', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'brand', name: `Marca MSW ${registration}` }),
+    })
+
+    expect(response.status).toBe(expectedStatus)
+  })
+
   it('allows DITEL to create an AC operator without a unit', async () => {
     await createSession(fixtureSessionAdapter, '200001', 'sigat-ditel')
 

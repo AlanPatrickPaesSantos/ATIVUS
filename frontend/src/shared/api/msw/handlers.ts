@@ -209,6 +209,12 @@ let acMaterials = [
   { id: 'ac-001', patrimony: 'AC-2026-0001', type: 'Rádio portátil', model: 'APX 2000', brand: 'Motorola', situation: 'active', location: 'AC', unit: null, custody: { scope: 'AC', unit: null }, serialNumber: 'ACSN-001', category: 'Comunicação', history: [] },
   { id: 'ac-002', patrimony: 'AC-2026-0002', type: 'Notebook', model: 'Latitude 5420', brand: 'Dell', situation: 'active', location: 'AC', unit: null, custody: { scope: 'AC', unit: null }, category: 'Informática', history: [] },
 ]
+let acMaterialOptions = {
+  types: [{ id: 'type-radio', kind: 'type', name: 'Rádio portátil' }, { id: 'type-notebook', kind: 'type', name: 'Notebook' }],
+  brands: [{ id: 'brand-motorola', kind: 'brand', name: 'Motorola' }, { id: 'brand-dell', kind: 'brand', name: 'Dell' }],
+  models: [{ id: 'model-apx', kind: 'model', name: 'APX 2000', brandId: 'brand-motorola' }, { id: 'model-latitude', kind: 'model', name: 'Latitude 5420', brandId: 'brand-dell' }],
+  locations: ['Almoxarifado Central (AC)', 'Transferências'],
+}
 let acTransfers: Array<Record<string, unknown>> = []
 
 const adminSituationByFilter = { Ativo: 'active', Bloqueado: 'blocked', Inativo: 'inactive' } as const
@@ -279,6 +285,12 @@ export function resetMockAuth() {
     { id: 'ac-001', patrimony: 'AC-2026-0001', type: 'Rádio portátil', model: 'APX 2000', brand: 'Motorola', situation: 'active', location: 'AC', unit: null, custody: { scope: 'AC', unit: null }, serialNumber: 'ACSN-001', category: 'Comunicação', history: [] },
     { id: 'ac-002', patrimony: 'AC-2026-0002', type: 'Notebook', model: 'Latitude 5420', brand: 'Dell', situation: 'active', location: 'AC', unit: null, custody: { scope: 'AC', unit: null }, category: 'Informática', history: [] },
   ]
+  acMaterialOptions = {
+    types: [{ id: 'type-radio', kind: 'type', name: 'Rádio portátil' }, { id: 'type-notebook', kind: 'type', name: 'Notebook' }],
+    brands: [{ id: 'brand-motorola', kind: 'brand', name: 'Motorola' }, { id: 'brand-dell', kind: 'brand', name: 'Dell' }],
+    models: [{ id: 'model-apx', kind: 'model', name: 'APX 2000', brandId: 'brand-motorola' }, { id: 'model-latitude', kind: 'model', name: 'Latitude 5420', brandId: 'brand-dell' }],
+    locations: ['Almoxarifado Central (AC)', 'Transferências'],
+  }
   acTransfers = []
 }
 
@@ -941,6 +953,21 @@ export const handlers = [
     const page = Math.max(1, Number(url.searchParams.get('page') ?? 1)); const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize') ?? 20)))
     const filtered = acMaterials.filter((item) => !search || [item.patrimony, item.type, item.model, item.brand, item.serialNumber ?? ''].some((value) => value.toLocaleLowerCase().includes(search)))
     return HttpResponse.json({ items: filtered.slice((page - 1) * pageSize, page * pageSize), total: filtered.length, page, pageSize })
+  }),
+  http.get('*/api/v1/ac/material-options', () => {
+    const session = getSession(); if (!session) return unauthorized()
+    if (!['ac_operator', 'ditel_admin'].includes(session.role)) return HttpResponse.json({ code: 'FORBIDDEN', message: 'Perfil sem acesso às opções AC.' }, { status: 403 })
+    return HttpResponse.json(acMaterialOptions)
+  }),
+  http.post('*/api/v1/ac/material-options', async ({ request }) => {
+    const session = getSession(); if (!session) return unauthorized()
+    if (session.role !== 'ac_operator') return HttpResponse.json({ code: 'FORBIDDEN', message: 'Somente operadores AC podem cadastrar opções do catálogo.' }, { status: 403 })
+    const input = await request.json() as { kind: 'type' | 'brand' | 'model'; name: string; brandId?: string }
+    const collection = input.kind === 'type' ? acMaterialOptions.types : input.kind === 'brand' ? acMaterialOptions.brands : acMaterialOptions.models
+    if (collection.some((item) => item.name.trim().toLocaleLowerCase() === input.name.trim().toLocaleLowerCase())) return HttpResponse.json({ code: 'AC_CATALOG_CONFLICT', message: 'Opção já cadastrada.' }, { status: 409 })
+    const created = { id: `catalog-${Date.now()}`, kind: input.kind, name: input.name.trim(), ...(input.kind === 'model' && input.brandId ? { brandId: input.brandId } : {}) }
+    collection.push(created)
+    return HttpResponse.json(created, { status: 201 })
   }),
   http.get('*/api/v1/ac/materials/:equipmentId', ({ params }) => {
     const session = getSession(); if (!session) return unauthorized()

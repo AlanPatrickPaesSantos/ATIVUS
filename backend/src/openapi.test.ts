@@ -46,6 +46,23 @@ describe('OpenAPI contract', () => {
     expect(schema).toContain('AcMaterialCreateRequest:');
     expect(schema).toContain('additionalProperties: false');
     expect(schema).toContain('AcMaterialsResponse:');
+    expect(schema).toContain('/ac/material-options:');
+    expect(schema).toContain('AcMaterialOptionsResponse:');
+    expect(schema).toContain('AcMaterialCatalogCreateRequest:');
+    expect(schema).toContain("enum: [Almoxarifado Central (AC), Transferências]");
+
+    const catalogCreate = operationBlock('/ac/material-options', 'post', schema);
+    expect(catalogCreate).toContain('Somente operadores AC podem cadastrar opções');
+    expect(catalogCreate).not.toMatch(/administradores DITEL.*cadastrar/i);
+  });
+
+  it('documents that canonical AC locations are required for new materials and legacy values are not rewritten', async () => {
+    const schema = await readFile(new URL('../../docs/api/openapi.yaml', import.meta.url), 'utf8');
+    const create = operationBlock('/ac/materials', 'post', schema);
+
+    expect(create).toContain('Exclusivo para operador AC');
+    expect(create).toContain('Localização canônica');
+    expect(create).toContain('valores legados');
   });
 
   it('documents AC transfer confirmation, idempotency and paginated history', async () => {

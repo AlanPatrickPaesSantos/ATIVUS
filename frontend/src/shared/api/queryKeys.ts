@@ -17,6 +17,7 @@ function reportScope(session: SessionContext | null, query: { unitId?: string; s
 export const queryKeys = {
   ac: {
     all: ['ac'] as const,
+    materialOptions: ['ac', 'material-options'] as const,
     materials: (query: { search?: string; page: number; pageSize: number }) => ['ac', 'materials', query] as const,
     material: (id: string) => ['ac', 'material', id] as const,
     transfers: (query: { page: number; pageSize: number }) => ['ac', 'transfers', query] as const,

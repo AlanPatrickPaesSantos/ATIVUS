@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../shared/api/errors'
-import { createAcMaterial, createAcTransfer, getAcMaterials, getAcTransfer, getAcTransfers } from './acApi'
+import { createAcMaterial, createAcMaterialCatalogItem, createAcTransfer, getAcMaterialOptions, getAcMaterials, getAcTransfer, getAcTransfers } from './acApi'
 
 describe('AC API', () => {
   it('requests paginated AC materials with the real query contract', async () => {
@@ -12,10 +12,23 @@ describe('AC API', () => {
     fetchMock.mockRestore()
   })
 
+  it('loads AC material options and creates a model with its selected brand', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ types: [], brands: [], models: [], locations: ['Almoxarifado Central (AC)', 'Transferências'] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'model-1', kind: 'model', name: 'APX 2000', brandId: 'brand-1' }), { status: 201 }))
+
+    await expect(getAcMaterialOptions()).resolves.toMatchObject({ locations: ['Almoxarifado Central (AC)', 'Transferências'] })
+    await expect(createAcMaterialCatalogItem({ kind: 'model', name: 'APX 2000', brandId: 'brand-1' })).resolves.toMatchObject({ id: 'model-1' })
+
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/v1/ac/material-options', expect.objectContaining({ credentials: 'include' }))
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/v1/ac/material-options', expect.objectContaining({ method: 'POST', body: JSON.stringify({ kind: 'model', name: 'APX 2000', brandId: 'brand-1' }) }))
+    fetchMock.mockRestore()
+  })
+
   it('sends only patrimonial fields when creating an AC material', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ id: 'equipment-1' }), { status: 201 }))
 
-    await createAcMaterial({ patrimony: 'RP-001', type: 'Rádio', model: 'APX', brand: 'Motorola', situation: 'active', location: 'AC', category: 'Comunicação' })
+    await createAcMaterial({ patrimony: 'RP-001', type: 'Rádio', model: 'APX', brand: 'Motorola', situation: 'active', location: 'Almoxarifado Central (AC)', category: 'Comunicação' })
 
     expect(fetchMock).toHaveBeenCalledWith('/api/v1/ac/materials', expect.objectContaining({ method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: expect.not.stringContaining('custody') }))
     fetchMock.mockRestore()

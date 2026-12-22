@@ -15,6 +15,96 @@ Este procedimento prepara e verifica a homologação local do SIGAT contra um Mo
 
 Nunca imprima, copie ou registre o valor completo de `MONGODB_URI`; ele pode conter credenciais, host interno e opções sensíveis.
 
+## Alvo Atlas existente para homologação do catálogo AC
+
+Quando a homologação for autorizada no Atlas existente, o processo deve receber
+`MONGODB_URI` somente pelo ambiente seguro do operador e o alvo deve ser declarado
+explicitamente como `atlas`:
+
+```fish
+set -lx MONGODB_URI (read -s -P 'URI do Atlas: ')
+set -lx NODE_ENV development
+cd backend
+npm run ops:homolog:verify -- --target atlas
+```
+
+O modo `--target atlas` aceita somente:
+
+- protocolo `mongodb+srv`;
+- host `clusterativus.cb3khno.mongodb.net`;
+- banco `ativus`.
+
+O valor de `MONGODB_URI` nunca é impresso nem incluído no relatório. Um alvo
+local ou qualquer outro banco/host é rejeitado antes de `mongoose.connect`.
+
+O comando `verify` é somente leitura: executa `ping`, `hello`, listagem de
+collections e `listIndexes`. O entrypoint exclusivo da homologação desativa
+`autoIndex` e `autoCreate` antes de carregar os módulos de modelos e antes da
+conexão, impedindo criação automática de collections ou índices. A inicialização
+normal da API (`npm run dev`) também desativa `autoCreate` — nenhuma collection
+é criada implicitamente pelo Mongoose. A aplicação não executa `Model.init()`,
+seed, bootstrap, insert, update, delete, migration ou alteração de documentos
+durante a subida.
+
+O relatório também verifica os índices do catálogo:
+
+- `equipmenttypes.normalizedName_1`;
+- `equipmentcatalogitems.kind_1_scopeKey_1`;
+- `equipmentcatalogitems.kind_1_normalizedName_1`.
+
+O comando `bootstrap` permanece separado e possui escrita explícita para criação
+de collections/índices e, opcionalmente, usuários sintéticos. `bootstrap --target
+atlas` é rejeitado pela validação da operação, e `--seed-non-prod` também é
+rejeitado com destino Atlas; somente `verify --target atlas` é permitido nesse
+alvo. A base de homologação já deve estar com as collections e os índices
+provisionados e verificados antes da execução da aplicação.
+
+### Provisionamento explícito do catálogo AC
+
+Nenhuma collection ou índice é criado automaticamente. Antes da homologação
+funcional com o Atlas, confirme:
+
+- **Coleção obrigatória:** `equipmentcatalogitems`. A coleção
+  `equipmenttypes` já deve existir; o script nunca a cria.
+- **Índices obrigatórios:** `equipmenttypes.name_1`,
+  `equipmenttypes.active_1_name_1`, `equipmenttypes.normalizedName_1` (único,
+  com filtro parcial), `equipmentcatalogitems.kind_1_scopeKey_1` (único),
+  `equipmentcatalogitems.kind_1_normalizedName_1`.
+- **Pré-requisitos de escrita:** backup recente aprovado e restauração testada
+  em instância isolada, além de janela autorizada e permissões mínimas
+  temporárias.
+
+Inspeção read-only (padrão):
+
+```bash
+ATLAS_EXPECTED_HOST=clusterativus.cb3khno.mongodb.net \
+node backend/scripts/ensure-ac-material-catalog-indexes.mjs
+```
+
+Aplicação controlada, somente após os pré-requisitos acima:
+
+```bash
+ATLAS_EXPECTED_HOST=clusterativus.cb3khno.mongodb.net \
+node backend/scripts/ensure-ac-material-catalog-indexes.mjs \
+  --apply-indexes --backup-confirmed --restore-tested --confirm-environment
+```
+
+Verificação posterior obrigatória:
+
+```bash
+npm run ops:homolog:verify -- --target atlas
+```
+
+O script só cria collections/índices ausentes aprovados; ele não remove índices,
+não altera documentos e aborta quando encontra duplicidades ou definições
+incompatíveis.
+
+Antes de qualquer operação de escrita futura, o operador deve confirmar backup
+recente, restauração testada, permissões temporárias mínimas e janela autorizada.
+Para `verify`, a credencial deve possuir somente leitura, listagem de collections
+e listagem de índices. Permissões de criação de collections/índices não são
+necessárias e não devem ser concedidas para esta etapa.
+
 Confirme apenas a presença das variáveis, sem imprimir segredos:
 
 ```powershell
