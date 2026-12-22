@@ -1,5 +1,13 @@
 import { httpClient, httpDownload } from '../../../shared/api/httpClient'
-import type { AcMaterial, AcMaterialCreateInput, AcMaterialQuery, AcMaterialsResponse, AcPatrimonialReportQuery, AcPatrimonialReportResponse, AcTransfer, AcTransferCreateInput, AcTransfersResponse } from '../../../shared/api/contracts'
+import type { AcMaterial, AcMaterialCatalogCreateInput, AcMaterialOptions, AcMaterialCreateInput, AcMaterialQuery, AcMaterialsResponse, AcPatrimonialReportQuery, AcPatrimonialReportResponse, AcTransfer, AcTransferCreateInput, AcTransfersResponse } from '../../../shared/api/contracts'
+
+export function getAcMaterialOptions() {
+  return httpClient<AcMaterialOptions>('/ac/material-options')
+}
+
+export function createAcMaterialCatalogItem(input: AcMaterialCatalogCreateInput) {
+  return httpClient<{ id: string; kind: AcMaterialCatalogCreateInput['kind']; name: string; brandId?: string }>('/ac/material-options', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) })
+}
 
 export function getAcMaterials(query: AcMaterialQuery) {
   const parameters = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) })

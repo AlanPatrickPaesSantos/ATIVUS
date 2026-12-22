@@ -9,6 +9,7 @@ import type { EquipmentSituation } from '../models/Equipment.js';
 const EQUIPMENT_SITUATIONS = ['active', 'maintenance', 'inactive', 'lost', 'written_off'] as const satisfies EquipmentSituation[];
 const CREATE_FIELDS = new Set(['patrimony', 'type', 'model', 'brand', 'situation', 'location', 'serialNumber', 'category', 'warranty', 'observations']);
 const MAX_TEXT_LENGTH = 160;
+const AC_MATERIAL_LOCATIONS = ['Almoxarifado Central (AC)', 'Transferências'] as const;
 
 function requireSession(context: SessionContext | undefined): SessionContext {
   if (!context) throw new AuthError(401, 'UNAUTHENTICATED', 'Sessão inválida ou expirada.');
@@ -54,13 +55,17 @@ function parseCreateInput(body: unknown, context: SessionContext): AcMaterialCre
   if (!situation || !EQUIPMENT_SITUATIONS.includes(situation as EquipmentSituation)) {
     throw new AuthError(400, 'INVALID_AC_MATERIAL', 'Situação patrimonial inválida.');
   }
+  const location = text(input, 'location');
+  if (!location || !AC_MATERIAL_LOCATIONS.includes(location as typeof AC_MATERIAL_LOCATIONS[number])) {
+    throw new AuthError(400, 'INVALID_AC_MATERIAL', 'Localização do material AC inválida.');
+  }
   return {
     patrimony: text(input, 'patrimony')!,
     type: text(input, 'type')!,
     model: text(input, 'model')!,
     brand: text(input, 'brand')!,
     situation: situation as EquipmentSituation,
-    location: text(input, 'location')!,
+    location,
     ...(text(input, 'serialNumber', false) ? { serialNumber: text(input, 'serialNumber', false) } : {}),
     ...(text(input, 'category', false) ? { category: text(input, 'category', false) } : {}),
     ...(text(input, 'warranty', false) ? { warranty: text(input, 'warranty', false) } : {}),

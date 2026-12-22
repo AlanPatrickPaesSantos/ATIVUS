@@ -37,8 +37,9 @@ describe('startServer', () => {
     expect(logger.log).toHaveBeenCalledWith('ATIVUS backend listening on port 4310');
   });
 
-  it('disables automatic index changes during server startup', async () => {
+  it('disables automatic index and collection changes during server startup', async () => {
     mongoose.set('autoIndex', true);
+    mongoose.set('autoCreate', true);
     connectToDatabase.mockResolvedValue({} as never);
     const listen = vi.fn((port: number, callback?: () => void) => {
       callback?.();
@@ -52,6 +53,7 @@ describe('startServer', () => {
     });
 
     expect(mongoose.get('autoIndex')).toBe(false);
+    expect(mongoose.get('autoCreate')).toBe(false);
   });
 
   it('fails early and does not start listening when MongoDB connection setup fails', async () => {

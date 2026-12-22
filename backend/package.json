@@ -10,8 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.json",
     "migrate:user-situation": "tsx src/database/migrations/backfillUserSituation.ts",
-    "ops:homolog:verify": "tsx src/operations/homologation.ts verify",
-    "ops:homolog:bootstrap": "tsx src/operations/homologation.ts bootstrap",
+    "ops:homolog:verify": "tsx src/operations/homologationCli.ts verify",
+    "ops:homolog:bootstrap": "tsx src/operations/homologationCli.ts bootstrap",
     "ops:pmpa-users": "node --import tsx src/operations/pmpaDemonstrativeUsersCli.ts"
   },
   "dependencies": {

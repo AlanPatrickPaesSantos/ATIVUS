@@ -1,5 +1,4 @@
 import mongoose, { type Model } from 'mongoose';
-import { pathToFileURL } from 'node:url';
 
 import { connectToDatabase, disconnectFromDatabase } from '../database/mongoose.js';
 import { readDatabaseReadiness } from '../database/mongoose.js';
@@ -16,6 +15,11 @@ import { MovementModel } from '../models/Movement.js';
 import { SessionModel } from '../models/Session.js';
 import { UnitModel } from '../models/Unit.js';
 import { UserModel } from '../models/User.js';
+import { EquipmentCatalogItemModel } from '../models/EquipmentCatalogItem.js';
+
+export type HomologationTarget = 'local' | 'atlas';
+
+const ATLAS_HOMOLOGATION_HOST = 'clusterativus.cb3khno.mongodb.net';
 
 export interface HomologationIndexEntry {
   model: string;
@@ -51,6 +55,7 @@ const INDEXED_MODELS: IndexedModel[] = [
   { model: AcTransferModel, name: 'AcTransfer' },
   { model: CallModel, name: 'Call' },
   { model: EquipmentModel, name: 'Equipment' },
+  { model: EquipmentCatalogItemModel, name: 'EquipmentCatalogItem' },
   { model: EquipmentTypeModel, name: 'EquipmentType' },
   { model: MissionModel, name: 'Mission' },
   { model: LoginRateLimitCounterModel, name: 'LoginRateLimitCounter' },
@@ -134,8 +139,20 @@ async function readMissingIndexes(): Promise<HomologationIndexEntry[]> {
 
 async function ensureOperationalIndexes(): Promise<void> {
   for (const { model } of INDEXED_MODELS) {
-    await model.createCollection().catch(() => undefined);
-    await model.createIndexes();
+    if (!(await collectionExists(model))) {
+      await model.createCollection();
+    }
+
+    const actual = new Set(await actualIndexSignatures(model));
+    for (const [key, options] of model.schema.indexes()) {
+      const signature = indexSignature(key, options as Record<string, unknown>);
+      if (!actual.has(signature)) {
+        await model.collection.createIndex(
+          key as Record<string, 1 | -1>,
+          options as Parameters<typeof model.collection.createIndex>[1],
+        );
+      }
+    }
   }
 }
 
@@ -294,17 +311,81 @@ function formatReport(report: HomologationReport): string {
   ].join('\n');
 }
 
-function parseCliArguments(argv: string[]) {
+export function validateHomologationTarget(uri: string, target: HomologationTarget) {
+  let parsed: URL;
+  try {
+    parsed = new URL(uri);
+  } catch {
+    throw new Error('Destino de homologação inválido.');
+  }
+
+  const database = parsed.pathname.replace(/^\//, '').split('/')[0];
+  const hostname = parsed.hostname.toLowerCase();
+  const isAtlas = parsed.protocol === 'mongodb+srv:'
+    && hostname === ATLAS_HOMOLOGATION_HOST
+    && database === 'ativus';
+  const isLocal = parsed.protocol === 'mongodb:'
+    && hostname === '127.0.0.1'
+    && Number(parsed.port) === 27018
+    && /^ativus_homolog(?:_[a-z0-9][a-z0-9-]{5,47})?$/.test(database)
+    && !parsed.username
+    && !parsed.password;
+
+  if ((target === 'atlas' && !isAtlas) || (target === 'local' && !isLocal)) {
+    throw new Error('Destino de homologação inválido.');
+  }
+
+  return { target, database, hostname };
+}
+
+export interface HomologationCommandOptions {
+  command: 'verify' | 'bootstrap';
+  target: HomologationTarget;
+  seedNonProd: boolean;
+}
+
+export function validateHomologationCommand(options: HomologationCommandOptions): void {
+  if (options.target !== 'atlas') return;
+
+  if (options.command === 'bootstrap') {
+    throw new Error('Bootstrap não é permitido no Atlas.');
+  }
+  if (options.seedNonProd) {
+    throw new Error('Somente leitura é permitida no Atlas.');
+  }
+}
+
+export function parseHomologationArguments(argv: string[]) {
   const command = argv[0] === 'bootstrap' || argv[0] === 'verify' ? argv[0] : 'verify';
+  let target: HomologationTarget = 'local';
+  for (let index = 1; index < argv.length; index += 1) {
+    if (argv[index] === '--target') {
+      const value = argv[++index];
+      if (value !== 'local' && value !== 'atlas') {
+        throw new Error('Alvo de homologação inválido.');
+      }
+      target = value;
+    } else if (argv[index] !== '--seed-non-prod') {
+      throw new Error(`Argumento de homologação desconhecido: ${argv[index]}`);
+    }
+  }
+
   return {
     command,
     seedNonProd: argv.includes('--seed-non-prod'),
+    target,
   } as const;
 }
 
-async function runCli(argv: string[]) {
-  const parsed = parseCliArguments(argv);
-  await connectToDatabase();
+export async function runHomologationCli(argv: string[]) {
+  const parsed = parseHomologationArguments(argv);
+  validateHomologationCommand(parsed);
+  const connectionString = process.env.MONGODB_URI;
+  if (!connectionString) {
+    throw new Error('MONGODB_URI é obrigatória para a homologação.');
+  }
+  validateHomologationTarget(connectionString, parsed.target);
+  await connectToDatabase(connectionString);
 
   try {
     const report = parsed.command === 'bootstrap'
@@ -319,11 +400,4 @@ async function runCli(argv: string[]) {
   } finally {
     await disconnectFromDatabase();
   }
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runCli(process.argv.slice(2)).catch((error) => {
-    console.error('Failed to run ATIVUS homologation command', error);
-    process.exitCode = 1;
-  });
 }

@@ -34,7 +34,7 @@ function material(overrides: Record<string, unknown> = {}) {
     model: 'APX 2000',
     brand: 'Motorola',
     situation: 'active',
-    location: 'Almoxarifado AC',
+    location: 'Almoxarifado Central (AC)',
     category: 'Comunicação',
     observations: 'Recebido pela AC',
     ...overrides,
@@ -70,11 +70,17 @@ describe('AC material routes', () => {
   });
 
   it('allows AC material creation only to AC operators', async () => {
-    const response = await request(appFor(ditelContext))
+    const ditelResponse = await request(appFor(ditelContext))
       .post('/api/v1/ac/materials')
       .set('Cookie', 'sigat_session=test')
       .send(material());
-    expect(response.status).toBe(403);
+    expect(ditelResponse.status).toBe(403);
+
+    const unitResponse = await request(appFor(unitContext))
+      .post('/api/v1/ac/materials')
+      .set('Cookie', 'sigat_session=test')
+      .send(material());
+    expect(unitResponse.status).toBe(403);
   });
 
   it('creates a material with AC custody, optional serial number and audit atomically', async () => {

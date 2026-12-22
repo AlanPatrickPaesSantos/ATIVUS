@@ -1,5 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getAcMaterial, getAcMaterials, getAcPatrimonialReport, getAcTransfer, getAcTransfers } from './acApi'
+import { getAcMaterial, getAcMaterialOptions, getAcMaterials, getAcPatrimonialReport, getAcTransfer, getAcTransfers } from './acApi'
 import type { AcMaterialQuery, AcPatrimonialReportQuery } from '../../../shared/api/contracts'
 import { queryKeys } from '../../../shared/api/queryKeys'
 
@@ -7,6 +7,10 @@ export const acQueryKeys = queryKeys.ac
 
 export function useAcMaterialsQuery(query: AcMaterialQuery) {
   return useQuery(queryOptions({ queryKey: acQueryKeys.materials(query), queryFn: () => getAcMaterials(query) }))
+}
+
+export function useAcMaterialOptionsQuery() {
+  return useQuery(queryOptions({ queryKey: acQueryKeys.materialOptions, queryFn: getAcMaterialOptions }))
 }
 
 export function useAcMaterialQuery(id: string | null) {

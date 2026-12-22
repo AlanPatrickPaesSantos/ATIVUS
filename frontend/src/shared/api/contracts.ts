@@ -202,6 +202,10 @@ export type InventoryFacetsResponse = {
   sections: string[]
 }
 
+export type AcMaterialLocation = 'Almoxarifado Central (AC)' | 'Transferências'
+export type AcMaterialCatalogKind = 'type' | 'brand' | 'model'
+export type AcMaterialCatalogOption = { id: string; kind: AcMaterialCatalogKind; name: string; brandId?: string | null; legacy?: boolean }
+export type AcMaterialOptions = { types: AcMaterialCatalogOption[]; brands: AcMaterialCatalogOption[]; models: AcMaterialCatalogOption[]; locations: AcMaterialLocation[] }
 export type AcMaterial = {
   id: string
   patrimony: string
@@ -225,7 +229,8 @@ export type AcMaterial = {
 
 export type AcMaterialQuery = { search?: string; page: number; pageSize: number }
 export type AcMaterialsResponse = { items: AcMaterial[]; total: number; page: number; pageSize: number }
-export type AcMaterialCreateInput = Pick<AcMaterial, 'patrimony' | 'type' | 'model' | 'brand' | 'situation' | 'location' | 'category'> & Pick<AcMaterial, 'serialNumber' | 'warranty' | 'observations'>
+export type AcMaterialCreateInput = Pick<AcMaterial, 'patrimony' | 'type' | 'model' | 'brand' | 'situation' | 'category'> & { location: AcMaterialLocation } & Pick<AcMaterial, 'serialNumber' | 'warranty' | 'observations'>
+export type AcMaterialCatalogCreateInput = { kind: AcMaterialCatalogKind; name: string; brandId?: string }
 
 export type AcTransferPerson = { name: string; registration?: string }
 export type AcTransferMaterial = { equipmentId: string; patrimony: string; description?: string; identification?: string; model?: string; serialNumber?: string; sourceCustody: { scope: 'AC'; unit: null }; equipmentUpdatedAt: string; equipmentVersion: number }

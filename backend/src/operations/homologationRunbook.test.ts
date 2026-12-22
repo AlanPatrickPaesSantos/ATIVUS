@@ -10,6 +10,16 @@ describe('homologation runbook', () => {
     const runbook = await readRunbook();
 
     expect(runbook).toContain('npm run ops:homolog:verify');
+    expect(runbook).toContain('npm run ops:homolog:verify -- --target atlas');
+    expect(runbook).toContain('clusterativus.cb3khno.mongodb.net');
+    expect(runbook).toContain('equipmentcatalogitems.kind_1_scopeKey_1');
+    expect(runbook).toContain('`autoIndex` e `autoCreate`');
+    expect(runbook).toContain('antes de carregar os módulos de modelos');
+    expect(runbook).toContain('node backend/scripts/ensure-ac-material-catalog-indexes.mjs');
+    expect(runbook).toContain('--apply-indexes --backup-confirmed --restore-tested --confirm-environment');
+    expect(runbook).toContain('equipmentcatalogitems');
+    expect(runbook).toContain('kind_1_scopeKey_1');
+    expect(runbook).toContain('restauração testada');
     expect(runbook).toContain('npm run ops:homolog:bootstrap');
     expect(runbook).toContain('npm run migrate:user-situation -- --dry-run --report');
     expect(runbook).toContain('npm run ops:homolog:bootstrap -- --seed-non-prod');

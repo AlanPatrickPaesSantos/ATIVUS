@@ -7,6 +7,7 @@ import { AuditEventModel } from '../models/AuditEvent.js';
 import { CallModel } from '../models/Call.js';
 import { AcTransferModel } from '../models/AcTransfer.js';
 import { EquipmentModel } from '../models/Equipment.js';
+import { EquipmentCatalogItemModel } from '../models/EquipmentCatalogItem.js';
 import { LoginRateLimitCounterModel } from '../models/LoginRateLimitCounter.js';
 import { MovementModel } from '../models/Movement.js';
 import { SessionModel } from '../models/Session.js';
@@ -14,7 +15,10 @@ import { UnitModel } from '../models/Unit.js';
 import { UserModel } from '../models/User.js';
 import {
   bootstrapHomologation,
+  parseHomologationArguments,
   readHomologationReport,
+  validateHomologationCommand,
+  validateHomologationTarget,
 } from './homologation.js';
 
 async function clearDatabase() {
@@ -33,6 +37,7 @@ describe('homologation operations', () => {
       AcTransferModel.init(),
       CallModel.init(),
       EquipmentModel.init(),
+      EquipmentCatalogItemModel.init(),
       LoginRateLimitCounterModel.init(),
       MovementModel.init(),
       SessionModel.init(),
@@ -65,6 +70,19 @@ describe('homologation operations', () => {
     expect(after.transactionSupport).toBe('supported');
     expect(after.indexesReady).toBe(true);
     expect(after.missingIndexes).toEqual([]);
+  });
+
+  it('includes AC material catalog indexes in the homologation checklist', async () => {
+    await EquipmentCatalogItemModel.collection.dropIndexes();
+
+    const before = await readHomologationReport();
+    const catalogEntry = before.missingIndexes.find((entry) => entry.model === 'EquipmentCatalogItem');
+
+    expect(catalogEntry).toBeDefined();
+    expect(catalogEntry?.missing).toHaveLength(2);
+
+    const after = await bootstrapHomologation();
+    expect(after.missingIndexes.some((entry) => entry.model === 'EquipmentCatalogItem')).toBe(false);
   });
 
   it('includes AC transfer indexes in the homologation checklist', async () => {
@@ -115,6 +133,53 @@ describe('homologation operations', () => {
     expect(await UserModel.countDocuments()).toBe(0);
     expect(await UnitModel.countDocuments()).toBe(0);
   });
+});
+
+describe('homologation target protection', () => {
+  it('accepts the existing local homologation target', () => {
+    expect(validateHomologationTarget(
+      'mongodb://127.0.0.1:27018/ativus_homolog?directConnection=true&replicaSet=rs0',
+      'local',
+    )).toMatchObject({ database: 'ativus_homolog', hostname: '127.0.0.1' });
+  });
+
+  it('accepts only the configured Atlas cluster and ativus database', () => {
+    expect(validateHomologationTarget(
+      'mongodb+srv://redacted@clusterativus.cb3khno.mongodb.net/ativus?retryWrites=true',
+      'atlas',
+    )).toMatchObject({ database: 'ativus', hostname: 'clusterativus.cb3khno.mongodb.net' });
+  });
+
+  it.each([
+    ['mongodb://127.0.0.1:27018/ativus_homolog?replicaSet=rs0', 'atlas'],
+    ['mongodb+srv://redacted@other.mongodb.net/ativus', 'atlas'],
+    ['mongodb+srv://redacted@clusterativus.cb3khno.mongodb.net/test', 'atlas'],
+    ['mongodb+srv://redacted@clusterativus.cb3khno.mongodb.net/ativus', 'local'],
+  ] as const)('rejects an unsafe target %s (%s)', (uri, target) => {
+    expect(() => validateHomologationTarget(uri, target)).toThrow('Destino de homologação inválido');
+  });
+
+  it('parses the explicit Atlas target without exposing the URI', () => {
+    expect(parseHomologationArguments(['verify', '--target', 'atlas'])).toEqual({
+      command: 'verify',
+      seedNonProd: false,
+      target: 'atlas',
+    });
+  });
+
+  it('allows only read-only commands against the Atlas target', () => {
+    expect(() => validateHomologationCommand({ command: 'verify', target: 'atlas', seedNonProd: false })).not.toThrow();
+    expect(() => validateHomologationCommand({ command: 'verify', target: 'atlas', seedNonProd: true })).toThrow('Somente leitura é permitida no Atlas');
+    expect(() => validateHomologationCommand({ command: 'bootstrap', target: 'atlas', seedNonProd: false })).toThrow('Bootstrap não é permitido no Atlas');
+    expect(() => validateHomologationCommand({ command: 'bootstrap', target: 'atlas', seedNonProd: true })).toThrow('Bootstrap não é permitido no Atlas');
+  });
+
+  it('keeps local bootstrap and seed available', () => {
+    expect(() => validateHomologationCommand({ command: 'bootstrap', target: 'local', seedNonProd: false })).not.toThrow();
+    expect(() => validateHomologationCommand({ command: 'bootstrap', target: 'local', seedNonProd: true })).not.toThrow();
+    expect(() => validateHomologationCommand({ command: 'verify', target: 'local', seedNonProd: false })).not.toThrow();
+  });
+
 });
 
 describe('homologation transaction support', () => {

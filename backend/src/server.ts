@@ -20,6 +20,7 @@ export async function startServer(options: StartServerOptions = {}) {
   const connectionString = options.connectionString ?? process.env.MONGODB_URI;
 
   mongoose.set('autoIndex', false);
+  mongoose.set('autoCreate', false);
   await connectToDatabase(connectionString);
 
   const app = options.app ?? createApp();
